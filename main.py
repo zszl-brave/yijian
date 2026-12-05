@@ -1,4 +1,10 @@
 import os
+import os
+# 强行关闭系统代理，防止 Python 请求被代理软件拦截
+os.environ["HTTP_PROXY"] = ""
+os.environ["HTTPS_PROXY"] = ""
+os.environ["http_proxy"] = ""
+os.environ["https_proxy"] = ""
 import re
 import time
 import json
@@ -222,7 +228,25 @@ def recommend_outfit(req: OutfitRequest):
     valid_ids = {c.id for c in req.selectedClothes}
     clothes_desc = [{"id": c.id, "name": c.name, "category": c.category.value, "color": c.color} for c in req.selectedClothes]
     
-    sys_prompt = """你是搭配师。必须输出 JSON：{"plans": [{"id": "1", "name": "名", "description": "描述", "usedClothingIds": ["id1"], "missing": ["缺少的单品"], "palette": ["#FFFFFF", "#000000"], "topColor": "#FFFFFF", "bottomColor": "#000000"}]}"""
+    sys_prompt = """你是一位资深的时尚造型师。请根据用户场景和已有衣物，设计完美的穿搭方案。
+    必须严格输出合法的 JSON 对象（不要输出 ```json 代码块），结构如下：
+    {"plans": [
+    {
+        "id": "1", 
+        "name": "方案名称(如：清爽校园风)", 
+        "description": "搭配理由（结合颜色、材质、场景，语气要专业且生动，夸赞用户的选择）", 
+        "usedClothingIds": ["必须且只能使用用户提供的衣物ID"], 
+        "missing": ["缺少的单品(如：小白鞋)"], 
+        "palette": ["#RRGGBB", "#RRGGBB"], 
+        "topColor": "#RRGGBB", 
+        "bottomColor": "#RRGGBB"
+    }
+    ]}
+    规则：
+    1. 如果要求生成多个方案，方案之间的风格必须有明显差异（比如一个是休闲风，另一个是通勤风）。
+    2. usedClothingIds 必须准确提取用户提供的 id，绝对不能编造。
+    3. palette 必须且只能提供 2 个最核心的颜色代码。
+    """
     user_prompt = f"场景:{req.sceneId.value}。已有衣服:{json.dumps(clothes_desc, ensure_ascii=False)}。生成{req.requestedCount}套。"
     
     raw = call_llm(sys_prompt, user_prompt)
@@ -237,40 +261,64 @@ def recommend_outfit(req: OutfitRequest):
         
     valid = []
     seen_combinations = set()
-    str_fields = ["id", "name", "description"]
-    
+    valid = []
+    seen_combinations = set()
+
     for p in plans:
-        if not isinstance(p, dict): continue
-        if not all(isinstance(p.get(k), str) for k in str_fields): continue
-        
-        missing = p.get("missing")
-        if not isinstance(missing, list) or not all(isinstance(m, str) for m in missing): continue
-        
-        if not is_valid_hex(p.get("topColor")) or not is_valid_hex(p.get("bottomColor")): continue
-        
-        palette = p.get("palette")
-        if not isinstance(palette, list) or len(palette) != 2 or not all(is_valid_hex(c) for c in palette): continue
-        
-        uids = p.get("usedClothingIds")
-        if not isinstance(uids, list) or not uids or not all(isinstance(x, str) for x in uids): continue
-        if len(uids) != len(set(uids)): continue
-        if not set(uids).issubset(valid_ids): continue
-        
-        set_key = frozenset(uids)
-        if set_key in seen_combinations: continue
-        
-        seen_combinations.add(set_key)
-        valid.append(p)
-        if len(valid) >= req.requestedCount: break
+        if not isinstance(p, dict):
+            continue
+            
+        try:
+            # 1. 基础字段校验
+            if not all(isinstance(p.get(k), str) for k in ["id", "name", "description"]):
+                continue
+
+            # 2. 核心校验：检查衣服ID
+            used_ids = p.get("usedClothingIds", [])
+            if not isinstance(used_ids, list) or not used_ids:
+                continue
+            
+            # 强制将 ID 转成字符串，防止排序报错
+            used_ids = [str(uid) for uid in used_ids]
+            invalid_ids = [uid for uid in used_ids if uid not in valid_ids]
+            if invalid_ids:
+                print(f"丢弃原因: 引用了不存在的衣服ID {invalid_ids}")
+                continue
+            
+            # 3. 颜色处理（强行截断，防崩溃）
+            palette = p.get("palette")
+            if not isinstance(palette, list):
+                palette = []
+            palette = [c for c in palette if isinstance(c, str) and c.startswith("#")]
+            while len(palette) < 2:
+                palette.append("#FFFFFF")
+            p["palette"] = palette[:2]
+            
+            # 强制补全颜色字段，防止 KeyError
+            if not isinstance(p.get("topColor"), str): p["topColor"] = "#FFFFFF"
+            if not isinstance(p.get("bottomColor"), str): p["bottomColor"] = "#FFFFFF"
+
+            # 4. 去重逻辑
+            set_key = tuple(sorted(used_ids))
+            if set_key in seen_combinations:
+                continue
+                
+            # 5. missing 字段校验
+            if not isinstance(p.get("missing"), list):
+                p["missing"] = []
+            
+            # === 所有校验通过，加入合格列表 ===
+            valid.append(p)
+            seen_combinations.add(set_key)
+            
+            if len(valid) >= req.requestedCount:
+                break
+                
+        except Exception as e:
+            print(f"单条校验发生未知异常跳过: {e}")
+            continue
 
     if not valid:
         raise HTTPException(status_code=400, detail="EMPTY_RESULT")
         
     return {"schemaVersion": "1.0", "requestId": req.requestId, "source": "ai_service", "data": {"plans": valid}}
-    import os
-import uvicorn
-
-if __name__ == "__main__":
-    # 云端平台会动态注入 PORT 环境变量，绝不能写死 8000
-    port = int(os.getenv("PORT", 8000))
-    uvicorn.run("main:app", host="0.0.0.0", port=port)

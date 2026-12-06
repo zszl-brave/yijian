@@ -136,24 +136,42 @@ def call_llm(system_prompt: str, user_prompt: str) -> dict:
 # ================= 妆容接口 =================
 @app.post("/api/recommend/makeup")
 def recommend_makeup(req: MakeupRequest):
-    sys_prompt = """你是一个专业的美妆师。必须严格输出符合以下格式的 JSON，绝对不要包含任何 Markdown 代码块（如 ```json），不要输出任何解释性文字。
-    必须生成至少 1 个具体的方案，严禁返回空的 plans 数组！
-    结构如下：
-    {"plans": [
+    sys_prompt = """你是一位顶级的明星化妆师，精通全球各种审美流派（韩系清新、欧美时尚、法式复古、甜酷风、轻熟通勤、日系森系、新中式、暗黑风、Cosplay等）。
+    请严格根据用户的【场景】和【风格偏好】，设计具有高度针对性的妆容方案。
+
+    必须严格输出符合以下格式的 JSON，绝对不要包含任何 Markdown 代码块（如 ```json），不要输出任何解释性文字。
+    要求：
+    1. 必须生成至少 1 个具体的方案，严禁返回空的 plans 数组！
+    2. 必须根据用户输入的“风格”体现出妆容差异（例如：欧美风要强调截断眼影和挑眉，新中式要强调清透底妆和古典唇色，韩系要强调水光肌）。
+    3. 输出结构如下：
+    {
+    "plans": [
+    {
+        "id": "1",
+        "name": "具体的妆容名称（需带有风格前缀）",
+        "tone": "具体的色调",
+        "desc": "具体的描述",
+        "difficulty": "简单",
+        "tip": "具体的化妆小贴士",
+        "sceneTip": "具体的场景提示",
+        "duration": 15,
+        "parts": {
+        "base": "底妆（需结合风格说明质感）",
+        "brow": "眉妆",
+        "blush": "腮红",
+        "lip": "唇妆",
+        "hair": "发型"
+        },
+        "products": [
         {
-            "id": "1", 
-            "name": "具体的妆容名称", 
-            "tone": "具体的色调", 
-            "desc": "具体的描述", 
-            "difficulty": "简单", 
-            "tip": "具体的提示", 
-            "sceneTip": "具体的场景提示", 
-            "duration": 15, 
-            "parts": {"base": "底妆", "brow": "眉妆", "blush": "腮红", "lip": "唇妆", "hair": "发型"}, 
-            "products": [{"n": "产品名", "alt": "替代产品"}], 
-            "palette": ["#FFFFFF", "#000000"]
+            "n": "产品名",
+            "alt": "替代产品"
         }
-    ]}"""    
+        ],
+        "palette": ["#FFFFFF", "#000000"]
+    }
+    ]
+    }""" 
     user_prompt = f"场景:{req.sceneId.value}, 风格:{req.preferences.styles}, 天气:{req.preferences.weather}, 时间:{req.preferences.time}, 预算:{req.preferences.budget}, 备注:{req.preferences.note}。生成{req.requestedCount}套。"
     
     raw = call_llm(sys_prompt, user_prompt)
@@ -228,25 +246,31 @@ def recommend_outfit(req: OutfitRequest):
     valid_ids = {c.id for c in req.selectedClothes}
     clothes_desc = [{"id": c.id, "name": c.name, "category": c.category.value, "color": c.color} for c in req.selectedClothes]
     
-    sys_prompt = """你是一位资深的时尚造型师。请根据用户场景和已有衣物，设计完美的穿搭方案。
-    必须严格输出合法的 JSON 对象（不要输出 ```json 代码块），结构如下：
-    {"plans": [
-    {
-        "id": "1", 
-        "name": "方案名称(如：清爽校园风)", 
-        "description": "搭配理由（结合颜色、材质、场景，语气要专业且生动，夸赞用户的选择）", 
-        "usedClothingIds": ["必须且只能使用用户提供的衣物ID"], 
-        "missing": ["缺少的单品(如：小白鞋)"], 
-        "palette": ["#RRGGBB", "#RRGGBB"], 
-        "topColor": "#RRGGBB", 
-        "bottomColor": "#RRGGBB"
-    }
-    ]}
-    规则：
-    1. 如果要求生成多个方案，方案之间的风格必须有明显差异（比如一个是休闲风，另一个是通勤风）。
-    2. usedClothingIds 必须准确提取用户提供的 id，绝对不能编造。
-    3. palette 必须且只能提供 2 个最核心的颜色代码。
-    """
+    sys_prompt = """你是一位拥有敏锐时尚触觉的资深服装造型总监。
+        请根据用户的【场景】和【偏好】，并**严格基于**用户提供的“已有衣物”列表，进行科学的穿搭搭配。
+
+        **核心铁律（违反将导致系统崩溃）**：
+        1. 绝对、严禁虚构用户没有的衣服！`usedClothingIds` 数组里的每一个 ID，必须且只能从用户提供的衣物列表中提取。
+        2. 如果用户提供的衣服不足以凑成完整搭配，必须在 `missing` 数组中明确指出缺少的具体单品（如：白色帆布鞋、通勤手提包），绝不能用虚假衣服填补。
+        3. 必须在 `description` 中给出专业的搭配理由，结合色彩理论（如冷暖对比、同色系呼应）和风格特征（如韩系、法式、通勤）。
+        4. `palette` 必须且只能输出 2 个最能代表该套穿搭的核心颜色（#RRGGBB 格式）。
+        5. 必须输出合法的 JSON 对象，不要包含任何 Markdown 代码块（如 ```json），不要输出任何解释性文字。
+
+        输出结构必须严格如下：
+        {
+        "plans": [
+        {
+            "id": "1",
+            "name": "具体的搭配方案名称（如：法式慵懒通勤风）",
+            "description": "搭配理由（结合色彩、风格和场景进行详细说明）",
+            "usedClothingIds": ["必须是用户列表里的真实ID"],
+            "missing": ["缺少的单品（如果没有缺少，给空数组[]）"],
+            "palette": ["#FFFFFF", "#000000"],
+            "topColor": "#FFFFFF",
+            "bottomColor": "#000000"
+        }
+        ]
+        }"""
     user_prompt = f"场景:{req.sceneId.value}。已有衣服:{json.dumps(clothes_desc, ensure_ascii=False)}。生成{req.requestedCount}套。"
     
     raw = call_llm(sys_prompt, user_prompt)

@@ -9,6 +9,13 @@ import re
 import time
 import json
 import logging
+# 妆教视频库
+VIDEO_LIBRARY = {
+    "新中式": "//player.bilibili.com/player.html?bvid=BV1M94y1c7Qm&page=1",
+    "韩系": "//player.bilibili.com/player.html?bvid=BV1Tv411P7eM&page=1",
+    "欧美": "//player.bilibili.com/player.html?bvid=BV1uJ411H7uK&page=1",
+    "default": "//player.bilibili.com/player.html?bvid=BV1V7411K7cJ&page=1"
+}
 from enum import Enum
 from typing import List, Optional, Dict, Any
 from fastapi import FastAPI, HTTPException, Request
@@ -220,17 +227,33 @@ def recommend_makeup(req: MakeupRequest):
             print("丢弃原因: products字段格式不对", products)
             continue
             
-        # 如果通过了所有校验，才加入 valid
-        valid.append(p)
-        seen_ids.add(p["id"])
-        seen_parts_hash.add(parts_str)
+        # ================= 1. 颜色截断兜底 =================
         palette = p.get("palette")
-        if not isinstance(palette, list) or len(palette) != 2 or not all(is_valid_hex(c) for c in palette): continue
-        
+        valid_palette = []
+        if isinstance(palette, list):
+            for c in palette:
+                if isinstance(c, str) and c.startswith("#") and len(c) == 7:
+                    valid_palette.append(c)
+                if len(valid_palette) == 2:
+                    break
+        while len(valid_palette) < 2:
+            valid_palette.append("#FFFFFF")
+        p["palette"] = valid_palette
+        # ===================================================
+
+        # ================= 2. 注入视频链接 =================
+        user_style = req.preferences.styles[0] if req.preferences.styles else "default"
+        p["videoUrl"] = VIDEO_LIBRARY.get(user_style, VIDEO_LIBRARY["default"])
+        # ===================================================
+
+        # ================= 3. 最后加入列表 =================
+        valid.append(p)
         seen_ids.add(p["id"])
         seen_parts_hash.add(parts_str)
-        valid.append(p)
-        if len(valid) >= req.requestedCount: break
+
+        if len(valid) >= req.requestedCount:
+            break
+        
 
     if not valid:
         raise HTTPException(status_code=400, detail="EMPTY_RESULT")

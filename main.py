@@ -9,12 +9,20 @@ import re
 import time
 import json
 import logging
-# 妆教视频库
+# 按照 Leader 要求重构的视频库（包含部位、时长、来源）
 VIDEO_LIBRARY = {
-    "新中式": "//player.bilibili.com/player.html?bvid=BV1M94y1c7Qm&page=1",
-    "韩系": "//player.bilibili.com/player.html?bvid=BV1Tv411P7eM&page=1",
-    "欧美": "//player.bilibili.com/player.html?bvid=BV1uJ411H7uK&page=1",
-    "default": "//player.bilibili.com/player.html?bvid=BV1V7411K7cJ&page=1"
+    "日常清透": [
+        {"tutorialId": "t_daily_01", "part": "base", "title": "清透底妆教学", "durationSec": 120, "url": "//player.bilibili.com/player.html?bvid=BV1V7411K7cJ&page=1", "sourceName": "B站搬运", "openMode": "iframe"},
+        {"tutorialId": "t_daily_02", "part": "brow", "title": "自然野生眉画法", "durationSec": 90, "url": "//player.bilibili.com/player.html?bvid=BV1Tv411P7eM&page=1", "sourceName": "B站搬运", "openMode": "iframe"},
+        {"tutorialId": "t_daily_03", "part": "blush", "title": "腮红自然晕染", "durationSec": 60, "url": "//player.bilibili.com/player.html?bvid=BV1uJ411H7uK&page=1", "sourceName": "B站搬运", "openMode": "iframe"},
+        {"tutorialId": "t_daily_04", "part": "lip", "title": "日常水光唇", "durationSec": 45, "url": "//player.bilibili.com/player.html?bvid=BV1M94y1c7Qm&page=1", "sourceName": "B站搬运", "openMode": "iframe"}
+    ],
+    "通勤": [
+        {"tutorialId": "t_work_01", "part": "base", "title": "职场持久底妆", "durationSec": 150, "url": "//player.bilibili.com/player.html?bvid=BV1V7411K7cJ&page=1", "sourceName": "B站搬运", "openMode": "iframe"}
+    ],
+    "聚会": [
+        {"tutorialId": "t_party_01", "part": "lip", "title": "聚会红唇气场妆", "durationSec": 100, "url": "//player.bilibili.com/player.html?bvid=BV1Tv411P7eM&page=1", "sourceName": "B站搬运", "openMode": "iframe"}
+    ]
 }
 from enum import Enum
 from typing import List, Optional, Dict, Any
@@ -241,11 +249,17 @@ def recommend_makeup(req: MakeupRequest):
         p["palette"] = valid_palette
         # ===================================================
 
+        
         # ================= 2. 注入视频链接 =================
+        # 先获取用户传入的风格
         user_style = req.preferences.styles[0] if req.preferences.styles else "default"
-        p["videoUrl"] = VIDEO_LIBRARY.get(user_style, VIDEO_LIBRARY["default"])
+        
+        # 为了演示，如果没匹配上，默认给日常清透
+        matched_tutorials = VIDEO_LIBRARY.get(user_style, VIDEO_LIBRARY["日常清透"])
+        
+        p["tutorials"] = matched_tutorials
+        p["tutorialMatch"] = "exact" if user_style in VIDEO_LIBRARY else "generic"
         # ===================================================
-
         # ================= 3. 最后加入列表 =================
         valid.append(p)
         seen_ids.add(p["id"])

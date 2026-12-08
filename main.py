@@ -10,18 +10,56 @@ import time
 import json
 import logging
 # 按照 Leader 要求重构的视频库（包含部位、时长、来源）
+# 妆教视频库 (R6.1 最终版，9个真实视频)
 VIDEO_LIBRARY = {
     "日常清透": [
-        {"tutorialId": "t_daily_01", "part": "base", "title": "清透底妆教学", "durationSec": 120, "url": "//player.bilibili.com/player.html?bvid=BV1V7411K7cJ&page=1", "sourceName": "B站搬运", "openMode": "iframe"},
-        {"tutorialId": "t_daily_02", "part": "brow", "title": "自然野生眉画法", "durationSec": 90, "url": "//player.bilibili.com/player.html?bvid=BV1Tv411P7eM&page=1", "sourceName": "B站搬运", "openMode": "iframe"},
-        {"tutorialId": "t_daily_03", "part": "blush", "title": "腮红自然晕染", "durationSec": 60, "url": "//player.bilibili.com/player.html?bvid=BV1uJ411H7uK&page=1", "sourceName": "B站搬运", "openMode": "iframe"},
-        {"tutorialId": "t_daily_04", "part": "lip", "title": "日常水光唇", "durationSec": 45, "url": "//player.bilibili.com/player.html?bvid=BV1M94y1c7Qm&page=1", "sourceName": "B站搬运", "openMode": "iframe"}
+        {
+            "tutorialId": "t_daily_01", "part": "base", "title": "日常清透妆容教程1", "durationSec": 120, 
+            "url": "//player.bilibili.com/player.html?bvid=BV12Z5v6nEdb&page=1", "sourceName": "B站公开视频", "openMode": "iframe"
+        },
+        {
+            "tutorialId": "t_daily_02", "part": "brow", "title": "日常清透妆容教程2", "durationSec": 150, 
+            "url": "//player.bilibili.com/player.html?bvid=BV1hk5k6yE1z&page=1", "sourceName": "B站公开视频", "openMode": "iframe"
+        },
+        {
+            "tutorialId": "t_daily_03", "part": "lip", "title": "日常清透妆容教程3", "durationSec": 90, 
+            "url": "//player.bilibili.com/player.html?bvid=BV1XvVp69EQu&page=1", "sourceName": "B站公开视频", "openMode": "iframe"
+        }
     ],
     "通勤": [
-        {"tutorialId": "t_work_01", "part": "base", "title": "职场持久底妆", "durationSec": 150, "url": "//player.bilibili.com/player.html?bvid=BV1V7411K7cJ&page=1", "sourceName": "B站搬运", "openMode": "iframe"}
+        {
+            "tutorialId": "t_work_01", "part": "base", "title": "职场通勤妆教1", "durationSec": 180, 
+            "url": "//player.bilibili.com/player.html?bvid=BV1TH3uzJEwd&page=1", "sourceName": "B站公开视频", "openMode": "iframe"
+        },
+        {
+            "tutorialId": "t_work_02", "part": "brow", "title": "职场通勤妆教2", "durationSec": 120, 
+            "url": "//player.bilibili.com/player.html?bvid=BV1yj411d7mm&page=1", "sourceName": "B站公开视频", "openMode": "iframe"
+        },
+        {
+            "tutorialId": "t_work_03", "part": "lip", "title": "职场通勤妆教3", "durationSec": 100, 
+            "url": "//player.bilibili.com/player.html?bvid=BV166epeCE6k&page=1", "sourceName": "B站公开视频", "openMode": "iframe"
+        }
     ],
     "聚会": [
-        {"tutorialId": "t_party_01", "part": "lip", "title": "聚会红唇气场妆", "durationSec": 100, "url": "//player.bilibili.com/player.html?bvid=BV1Tv411P7eM&page=1", "sourceName": "B站搬运", "openMode": "iframe"}
+        {
+            "tutorialId": "t_party_01", "part": "base", "title": "聚会派对妆教1", "durationSec": 150, 
+            "url": "//player.bilibili.com/player.html?bvid=BV1PuVozDEbV&page=1", "sourceName": "B站公开视频", "openMode": "iframe"
+        },
+        {
+            "tutorialId": "t_party_02", "part": "brow", "title": "聚会派对妆教2", "durationSec": 120, 
+            "url": "//player.bilibili.com/player.html?bvid=BV1n34y1F7DV&page=1", "sourceName": "B站公开视频", "openMode": "iframe"
+        },
+        {
+            "tutorialId": "t_party_03", "part": "lip", "title": "聚会派对妆教3", "durationSec": 180, 
+            "url": "//player.bilibili.com/player.html?bvid=BV1GD4y1W7sQ&page=1", "sourceName": "B站公开视频", "openMode": "iframe"
+        }
+    ],
+    # 默认兜底，使用日常清透的第一个
+    "default": [
+        {
+            "tutorialId": "t_def_01", "part": "base", "title": "通用新手妆教", "durationSec": 120, 
+            "url": "//player.bilibili.com/player.html?bvid=BV12Z5v6nEdb&page=1", "sourceName": "B站公开视频", "openMode": "iframe"
+        }
     ]
 }
 from enum import Enum

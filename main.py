@@ -427,3 +427,86 @@ def recommend_outfit(req: OutfitRequest):
         raise HTTPException(status_code=400, detail="EMPTY_RESULT")
         
     return {"schemaVersion": "1.0", "requestId": req.requestId, "source": "ai_service", "data": {"plans": valid}}
+    # ==================== 支付与会员模块 ====================
+import uuid
+from datetime import datetime, timedelta
+from fastapi import Depends, HTTPException
+from pydantic import BaseModel
+from database import SessionLocal, Order, Membership, init_db
+
+# 初始化数据库
+init_db()
+
+# 获取 DB 会话
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+TEST_USER_ID = "test_user_001"
+
+class CreateOrderReq(BaseModel):
+    amount: str = "0.01"
+
+@app.post("/api/pay/create_order")
+def create_order(req: CreateOrderReq, db=Depends(get_db)):
+    # 生成唯一订单号
+    order_id = f"YJ-{uuid.uuid4().hex[:12].upper()}"
+    new_order = Order(order_id=order_id, user_id=TEST_USER_ID, amount=req.amount)
+    db.add(new_order)
+    db.commit()
+    return {"code": 200, "msg": "订单创建成功", "data": {"order_id": order_id, "status": "pending"}}
+
+@app.post("/api/pay/mock_success")
+def mock_success(order_id: str, db=Depends(get_db)):
+    order = db.query(Order).filter(Order.order_id == order_id, Order.user_id == TEST_USER_ID).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="订单不存在")
+    
+    # 幂等性防重复处理
+    if order.status == "paid":
+        return {"code": 200, "msg": "订单已支付，无需重复处理", "data": {"status": "paid"}}
+
+    # 更新订单状态
+    order.status = "paid"
+    order.payment_mode = "mock"
+    
+    # 发放权益
+    member = db.query(Membership).filter(Membership.user_id == TEST_USER_ID).first()
+    now = datetime.now()
+    if member:
+        # 如果已是会员，在原到期时间上顺延 30 天
+        new_expire = member.expire_time + timedelta(days=30)
+        member.expire_time = new_expire
+        member.updated_at = now
+    else:
+        # 新会员
+        new_expire = now + timedelta(days=30)
+        member = Membership(user_id=TEST_USER_ID, start_time=now, expire_time=new_expire, updated_at=now)
+        db.add(member)
+    
+    db.commit()
+    return {"code": 200, "msg": "模拟支付成功，会员已发放", "data": {"status": "paid"}}
+
+@app.get("/api/pay/order/{order_id}")
+def get_order(order_id: str, db=Depends(get_db)):
+    order = db.query(Order).filter(Order.order_id == order_id, Order.user_id == TEST_USER_ID).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="订单不存在")
+    return {"code": 200, "data": {"order_id": order.order_id, "status": order.status, "amount": order.amount}}
+
+@app.get("/api/membership/status")
+def membership_status(db=Depends(get_db)):
+    member = db.query(Membership).filter(Membership.user_id == TEST_USER_ID).first()
+    if not member:
+        return {"code": 200, "data": {"is_vip": False, "msg": "非会员"}}
+    
+    is_vip = member.expire_time > datetime.now()
+    return {"code": 200, "data": {
+        "is_vip": is_vip,
+        "start_time": member.start_time.strftime("%Y-%m-%d %H:%M:%S"),
+        "expire_time": member.expire_time.strftime("%Y-%m-%d %H:%M:%S")
+    }}
+# =======================================================

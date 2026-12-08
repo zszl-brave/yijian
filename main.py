@@ -251,13 +251,17 @@ def recommend_makeup(req: MakeupRequest):
 
         
         # ================= 2. 注入视频链接 =================
-        # 先获取用户传入的风格
         user_style = req.preferences.styles[0] if req.preferences.styles else "default"
-        
-        # 为了演示，如果没匹配上，默认给日常清透
         matched_tutorials = VIDEO_LIBRARY.get(user_style, VIDEO_LIBRARY["日常清透"])
         
-        p["tutorials"] = matched_tutorials
+        # 按 R6.1 要求，补全 planName 字段
+        final_tutorials = []
+        for t in matched_tutorials:
+            t_copy = t.copy()
+            t_copy["planName"] = p.get("name", "未知方案") # 动态获取当前生成的方案名
+            final_tutorials.append(t_copy)
+            
+        p["tutorials"] = final_tutorials
         p["tutorialMatch"] = "exact" if user_style in VIDEO_LIBRARY else "generic"
         # ===================================================
         # ================= 3. 最后加入列表 =================

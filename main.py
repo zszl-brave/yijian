@@ -85,8 +85,10 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "https://yijian-stylist-dev.app.workbuddy.host",
-        "http://127.0.0.1:8769",
+        "http://127.0.0.1:8898",
+        "http://localhost:8898"
     ],
+    allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type"],
 )

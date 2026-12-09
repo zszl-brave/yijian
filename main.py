@@ -1,3 +1,6 @@
+from alipay import AliPay
+from alipay.utils import AliPayConfig
+import os
 import os
 import os
 # 强行关闭系统代理，防止 Python 请求被代理软件拦截
@@ -69,6 +72,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 from dotenv import load_dotenv
 from openai import OpenAI, APITimeoutError
+from alipay import AliPay
+from alipay.utils import AliPayConfig
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -77,8 +82,37 @@ load_dotenv()
 DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY")
 if not DEEPSEEK_API_KEY:
     raise RuntimeError("启动失败: 缺少 DEEPSEEK_API_KEY。请复制 .env.example 为 .env 并填入密钥。")
+from alipay import AliPay
+from alipay.utils import AliPayConfig
 
-client = OpenAI(api_key=DEEPSEEK_API_KEY, base_url="https://api.deepseek.com", timeout=30.0)
+# ==================== 支付宝沙箱初始化 ====================
+# 1. 你的 APPID
+ALIPAY_APPID_VAR = "9021000173632030"
+
+# 2. 你的应用私钥
+# 注意：千万要注意下面这三行。第一行和第三行是固定的。
+# 第二行，请把你支付宝工具里导出的“非Java语言私钥”长串，完整地粘贴在这里，前面不要有任何空格！
+RAW_PRIVATE_KEY = """-----BEGIN RSA PRIVATE KEY-----
+MIIEowIBAAKCAQEAjM7/USidWhfAzvW9xyXz8bw7Y893Ilg4ck0Qgtw2kGlcJzrI8lhJwvQV+aO0FUMSl2OHkCrwoog8zdI4e2mQOeT363FN02Dx/bVvNqMHi+N73FZutIKQ4MRzOjLdV8axjhQEXQ6KjwpBeUlrqpq57J3vOLBGQqoR3eYMNdOtr6PrGXQYQvjCwD86k+3ari1mxcY+gucXSZrwDe65cdA5SW9NY11qAEDc16YXkHl1T6a7O6qKCjwnKFWWzmC2QY6viEY5aEwp1AtrFreTp/XkhexWJhgijTdkU+REWUUe7M+C/vo/JxGW/itKKbQpuZO7STXOnweTpDqZYMQQDUTLxQIDAQABAoIBAGlLocGfDYwBlz0spu31g6aRjBfnXL9iGVPgLSiuZF85aqArZXlUbFRNEuHLeS8tKQnsc8NrWOcx2cZQHcyr9B5XCs4VvI0FQfDnbHL/FvWU91qdh8uUl6J9RW2P+9VX0A7fCSRNa2/ry2pXbRv2+HHo6KsLpn7TjujQzvCxioB8h6ZFT1sOKBzMPOOC0YyTqQbhG5exb5EZ36NjrcOVDNT/yExr/c3Plp9fVqzmoSedDJ8pO37VURtpHKUJB6SV7xHNAQqDAGN7BJTpEouH5asu98GDH1ksTwELjGqsmLZI87jpI7G7Rwcfuhp8bc38dYvYC36mMQE+vuDzIXbEP0ECgYEAwI4gv1qjF/WWN3xC1mMI8lYx1Lz/8zEk5NBo1GxcAlQrqIf7o8wYY76vsimnghg08f3efImTJ1bpEb9TlOe/eo4S9SWmBKGD+UfLOC8XIp0o/pQ+EsHS8Q1pe1vodK2RJADzlJmosdTzM0Ay8yzV4JZG5DfKzsku9pjzzwoGy3cCgYEAuzQV+LUH1t0btt7WHd8h1apzDXTuX9c4hsh/CQFtcVOkRkQqpI3Z4um1rMwMIXHKm4s+VQDdZzNS/IBv7+KOVMe9Uq4cBGafTkm2PkeBJMQhr74CAfCbfFDJx560UiP9C1IfQYV5pgwD2MKbVGqWjdjj7bYgWqwozdMrbNbqeaMCgYAEoudy9BG9P/KP/3P0iYnrm9uzTaG0D1jeEY6Uns9QVwp+Elgix4VG0Y6VcZ9Q6JhNw1kaEo3ygos2HC89BJ99qfIW6QMoVWNCG1JvVeLuuG4GQzeDaBtWJoaFq97bAFrgTQ2QZGrFbWU1tLQFWu0DbVrjn9xIQlvZIDGuqIUlXQKBgQCom6IKbmqQIHe8vnmVUAo2Wp3jieTFF6BG7UBVyR5citwTmYPa0BRl5t+FsgZe/RFiBQjwIKZJNBXTbI7lPWW6gGhJlp2PbSqgpY1qDJcJmUlJ81X1j1NLpawHii6ZKObZkm6qYeCOKJYyXhzu7E2LlsS7rmT3pcXelAqxreRkBwKBgEoNNJoMfmbmShMib/4gL+4+bzcglw40g9XQXpvveUcQZjaNJAa7WvULQ7rqf5/8Qr2RM/DRcwYkhy2YDN9klm0KzoEpG8q7YmuxG4P1MzSvziIkWt6lxNHsoxayGYAsH4htyX59jvmBQa6SsV5CUDh2p1DNHHLwS1sP0djvICQD
+-----END RSA PRIVATE KEY-----"""
+
+# 3. 支付宝公钥
+# 注意：第一行和第三行固定。第二行粘贴“沙箱支付宝公钥”长串，前面不要有空格！
+RAW_PUBLIC_KEY = """-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA13UAQ++5DUuDzwIdAyl+KRB+q5zLpPDtblQtOKQ5p2V9jvy1N3j/7oZLn154UQSspVxFKs1sVKLdBqar8jvJL62I/sbuyIkvqD0Glltkgu3RhVx8mDelO9vCp8OO69pK2y8VlmY+sF5yhIfpHFC5WQ6GhVhOCNRFRcQlGCgiwxjKZnjkQl+L1K+FJo2tf+mqnFWMt1Y79gGFPJfsvjgoAD590GD+02tY4+LXtbjuJgU+40v2Klw9my3hxDmmQFVQhIuh2oPwb7cOk3kNPXiunKsy/FDnCZQpbWA/Q8VBMv1SvpoJIfEuvPhW1UKj10lkwjIgIhy32iGjEIsQDPF/oQIDAQAB
+-----END PUBLIC KEY-----"""
+
+# 4. 初始化
+alipay_client = AliPay(
+    appid=ALIPAY_APPID_VAR,
+    app_notify_url="https://brakes-palmer-set-christine.trycloudflare.com/api/pay/alipay_notify",
+    app_private_key_string=RAW_PRIVATE_KEY,
+    alipay_public_key_string=RAW_PUBLIC_KEY,
+    sign_type="RSA2",
+    debug=False,
+    config=AliPayConfig(timeout=15)
+)
+# ==============================================================
 app = FastAPI(title="衣见 AI Backend Final (V7)")
 from fastapi.middleware.cors import CORSMiddleware
 app.add_middleware(
@@ -510,3 +544,104 @@ def membership_status(db=Depends(get_db)):
         "expire_time": member.expire_time.strftime("%Y-%m-%d %H:%M:%S")
     }}
 # =======================================================
+# ==================== 真实支付宝沙箱 ====================
+# 初始化支付宝 SDK (沙箱网关)
+# ==================== 支付宝沙箱 SDK 初始化 ====================
+from alipay import AliPay
+from alipay.utils import AliPayConfig
+
+# 1. 你的 APPID (直接写死)
+ALIPAY_APPID_VAR = "9021000173632030"
+
+# 2. 你的应用私钥（把 .env 里那长串粘贴到下面这两行中间，不要留空格）
+RAW_PRIVATE_KEY = """-----BEGIN RSA PRIVATE KEY-----
+MIIEowIBAAKCAQEAjM7/USidWhfAzvW9xyXz8bw7Y893Ilg4ck0Qgtw2kGlcJzrI8lhJwvQV+aO0FUMSl2OHkCrwoog8zdI4e2mQOeT363FN02Dx/bVvNqMHi+N73FZutIKQ4MRzOjLdV8axjhQEXQ6KjwpBeUlrqpq57J3vOLBGQqoR3eYMNdOtr6PrGXQYQvjCwD86k+3ari1mxcY+gucXSZrwDe65cdA5SW9NY11qAEDc16YXkHl1T6a7O6qKCjwnKFWWzmC2QY6viEY5aEwp1AtrFreTp/XkhexWJhgijTdkU+REWUUe7M+C/vo/JxGW/itKKbQpuZO7STXOnweTpDqZYMQQDUTLxQIDAQABAoIBAGlLocGfDYwBlz0spu31g6aRjBfnXL9iGVPgLSiuZF85aqArZXlUbFRNEuHLeS8tKQnsc8NrWOcx2cZQHcyr9B5XCs4VvI0FQfDnbHL/FvWU91qdh8uUl6J9RW2P+9VX0A7fCSRNa2/ry2pXbRv2+HHo6KsLpn7TjujQzvCxioB8h6ZFT1sOKBzMPOOC0YyTqQbhG5exb5EZ36NjrcOVDNT/yExr/c3Plp9fVqzmoSedDJ8pO37VURtpHKUJB6SV7xHNAQqDAGN7BJTpEouH5asu98GDH1ksTwELjGqsmLZI87jpI7G7Rwcfuhp8bc38dYvYC36mMQE+vuDzIXbEP0ECgYEAwI4gv1qjF/WWN3xC1mMI8lYx1Lz/8zEk5NBo1GxcAlQrqIf7o8wYY76vsimnghg08f3efImTJ1bpEb9TlOe/eo4S9SWmBKGD+UfLOC8XIp0o/pQ+EsHS8Q1pe1vodK2RJADzlJmosdTzM0Ay8yzV4JZG5DfKzsku9pjzzwoGy3cCgYEAuzQV+LUH1t0btt7WHd8h1apzDXTuX9c4hsh/CQFtcVOkRkQqpI3Z4um1rMwMIXHKm4s+VQDdZzNS/IBv7+KOVMe9Uq4cBGafTkm2PkeBJMQhr74CAfCbfFDJx560UiP9C1IfQYV5pgwD2MKbVGqWjdjj7bYgWqwozdMrbNbqeaMCgYAEoudy9BG9P/KP/3P0iYnrm9uzTaG0D1jeEY6Uns9QVwp+Elgix4VG0Y6VcZ9Q6JhNw1kaEo3ygos2HC89BJ99qfIW6QMoVWNCG1JvVeLuuG4GQzeDaBtWJoaFq97bAFrgTQ2QZGrFbWU1tLQFWu0DbVrjn9xIQlvZIDGuqIUlXQKBgQCom6IKbmqQIHe8vnmVUAo2Wp3jieTFF6BG7UBVyR5citwTmYPa0BRl5t+FsgZe/RFiBQjwIKZJNBXTbI7lPWW6gGhJlp2PbSqgpY1qDJcJmUlJ81X1j1NLpawHii6ZKObZkm6qYeCOKJYyXhzu7E2LlsS7rmT3pcXelAqxreRkBwKBgEoNNJoMfmbmShMib/4gL+4+bzcglw40g9XQXpvveUcQZjaNJAa7WvULQ7rqf5/8Qr2RM/DRcwYkhy2YDN9klm0KzoEpG8q7YmuxG4P1MzSvziIkWt6lxNHsoxayGYAsH4htyX59jvmBQa6SsV5CUDh2p1DNHHLwS1sP0djvICQD
+-----END RSA PRIVATE KEY-----"""
+
+# 3. 你的支付宝公钥（把 .env 里那长串粘贴到下面这两行中间）
+RAW_PUBLIC_KEY = """-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA13UAQ++5DUuDzwIdAyl+KRB+q5zLpPDtblQtOKQ5p2V9jvy1N3j/7oZLn154UQSspVxFKs1sVKLdBqar8jvJL62I/sbuyIkvqD0Glltkgu3RhVx8mDelO9vCp8OO69pK2y8VlmY+sF5yhIfpHFC5WQ6GhVhOCNRFRcQlGCgiwxjKZnjkQl+L1K+FJo2tf+mqnFWMt1Y79gGFPJfsvjgoAD590GD+02tY4+LXtbjuJgU+40v2Klw9my3hxDmmQFVQhIuh2oPwb7cOk3kNPXiunKsy/FDnCZQpbWA/Q8VBMv1SvpoJIfEuvPhW1UKj10lkwjIgIhy32iGjEIsQDPF/oQIDAQAB
+-----END PUBLIC KEY-----"""
+
+# 4. 初始化
+alipay = AliPay(
+    appid=ALIPAY_APPID_VAR,
+    app_notify_url="https://brakes-palmer-set-christine.trycloudflare.com/api/pay/alipay_notify",
+    app_private_key_string=RAW_PRIVATE_KEY,
+    alipay_public_key_string=RAW_PUBLIC_KEY,
+    sign_type="RSA2",
+    debug=False,
+    config=AliPayConfig(timeout=15)
+)
+# ==============================================================
+alipay = AliPay(
+    appid=ALIPAY_APPID_VAR,
+    app_notify_url="https://brakes-palmer-set-christine.trycloudflare.com/api/pay/alipay_notify", # 记得换成你的真实域名
+    app_private_key_string=RAW_PRIVATE_KEY,
+    alipay_public_key_string=RAW_PUBLIC_KEY,
+    sign_type="RSA2",
+    debug=False,
+    config=AliPayConfig(timeout=15)
+)
+
+# 沙箱网关地址
+SANDBOX_GATEWAY = "https://openapi-sandbox.dl.alipaydev.com/gateway.do"
+
+@app.post("/api/pay/alipay_create")
+def alipay_create(order_id: str):
+    # 这里应该先查库确认订单存在且状态为 pending
+    db = SessionLocal()
+    order = db.query(Order).filter(Order.order_id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="订单不存在")
+        
+    order_string = alipay.api_alipay_trade_wap_pay(
+        out_trade_no=order.order_id,
+        total_amount=str(order.amount),
+        subject="衣见AI会员",
+        return_url="https://你的最新公网域名",
+        notify_url="https://你的最新公网域名/api/pay/alipay_notify"
+    )
+    # 返回给前端用于跳转的表单
+    pay_url = SANDBOX_GATEWAY + "?" + order_string
+    return {"code": 200, "pay_url": pay_url}
+
+@app.post("/api/pay/alipay_notify")
+async def alipay_notify(request: Request):
+    form_data = await request.form()
+    data = dict(form_data)
+    
+    # 1. 验签
+    signature = data.pop("sign")
+    sign_type = data.pop("sign_type")
+    success = alipay.verify(data, signature)
+    
+    if success and data.get("trade_status") in ("TRADE_SUCCESS", "TRADE_FINISHED"):
+        # 2. 验签通过，获取订单号
+        order_id = data.get("out_trade_no")
+        total_amount = data.get("total_amount")
+        
+        # 3. 查库，防重放
+        db = SessionLocal()
+        order = db.query(Order).filter(Order.order_id == order_id).first()
+        if order and order.status == "pending":
+            order.status = "paid"
+            order.payment_mode = "alipay_sandbox"
+            
+            # 发放权益逻辑... (跟之前写的一样)
+            member = db.query(Membership).filter(Membership.user_id == order.user_id).first()
+            now = datetime.now()
+            if member:
+                member.expire_time = member.expire_time + timedelta(days=30)
+            else:
+                member = Membership(user_id=order.user_id, start_time=now, expire_time=now + timedelta(days=30))
+                db.add(member)
+            db.commit()
+            
+    return "success" # 告诉支付宝收到通知了，别重发了
+
+@app.get("/api/pay/alipay_query/{order_id}")
+def alipay_query(order_id: str):
+    # 主动查单
+    result = alipay.api_alipay_trade_query(out_trade_no=order_id)
+    return {"code": 200, "data": result}

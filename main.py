@@ -570,7 +570,7 @@ alipay = AliPay(
     app_private_key_string=RAW_PRIVATE_KEY,
     alipay_public_key_string=RAW_PUBLIC_KEY,
     sign_type="RSA2",
-    debug=False,
+    debug=True,
     config=AliPayConfig(timeout=15)
 )
 # ==============================================================

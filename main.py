@@ -576,7 +576,7 @@ alipay = AliPay(
 # ==============================================================
 alipay = AliPay(
     appid=ALIPAY_APPID_VAR,
-    app_notify_url="https://brakes-palmer-set-christine.trycloudflare.com/api/pay/alipay_notify", # 记得换成你的真实域名
+    app_notify_url="https://petriarch-letter-travesty.ngrok-free.dev", # 记得换成你的真实域名
     app_private_key_string=RAW_PRIVATE_KEY,
     alipay_public_key_string=RAW_PUBLIC_KEY,
     sign_type="RSA2",
@@ -599,8 +599,8 @@ def alipay_create(order_id: str):
         out_trade_no=order.order_id,
         total_amount=str(order.amount),
         subject="衣见AI会员",
-        return_url="https://你的最新公网域名",
-        notify_url="https://你的最新公网域名/api/pay/alipay_notify"
+        return_url="https://petriarch-letter-travesty.ngrok-free.dev",
+        notify_url="https://petriarch-letter-travesty.ngrok-free.dev/api/pay/alipay_notify"
     )
     # 返回给前端用于跳转的表单
     pay_url = SANDBOX_GATEWAY + "?" + order_string

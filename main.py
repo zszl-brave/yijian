@@ -117,14 +117,10 @@ app = FastAPI(title="衣见 AI Backend Final (V7)")
 from fastapi.middleware.cors import CORSMiddleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "https://yijian-stylist-dev.app.workbuddy.host",
-        "http://127.0.0.1:8898",
-        "http://localhost:8898"
-    ],
+    allow_origins=["*"], # 比赛联调阶段全放行
     allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Content-Type"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 # ================= 限流器 =================
@@ -580,7 +576,7 @@ alipay = AliPay(
     app_private_key_string=RAW_PRIVATE_KEY,
     alipay_public_key_string=RAW_PUBLIC_KEY,
     sign_type="RSA2",
-    debug=False,
+    debug=True,
     config=AliPayConfig(timeout=15)
 )
 
